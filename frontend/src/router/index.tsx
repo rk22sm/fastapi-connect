@@ -9,7 +9,8 @@ import ProfilePage from '../pages/ProfilePage';
 import MessagePage from '../pages/MessagePage';
 import DiscoverPage from '../pages/DiscoverPage';
 import NotFoundPage from '../pages/NotFoundPage';
-
+import PublicLayout  from './publiclayout';
+import PrivateLayout from './privatelayout';
 import { PrivateRoute } from '../components/PrivateRoute';
 
 export const AppRouter = () => {
@@ -17,39 +18,77 @@ export const AppRouter = () => {
     <Router>
       <Routes>
         {/* Public Routes */}
-        <Route path="/" element={<IndexPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/"
+          element={
+            <PublicLayout>
+              <IndexPage />
+            </PublicLayout>
+          }
+        />
 
-        {/* Protected Routes */}
+        <Route
+          path="/login"
+          element={
+            <PublicLayout>
+              <LoginPage />
+            </PublicLayout>
+          }
+        />
+
+        <Route
+          path="/register"
+          element={
+            <PublicLayout>
+              <RegisterPage />
+            </PublicLayout>
+          }
+        />
+
+        {/* Private Routes */}
         <Route
           path="/profile"
           element={
-            <PrivateRoute>
-              <ProfilePage />
-            </PrivateRoute>
+            
+              <PrivateLayout>
+                <ProfilePage />
+              </PrivateLayout>
           }
         />
+
         <Route
-          path="/message" 
+          path="/message"
           element={
             <PrivateRoute>
-              <MessagePage />
+              <PrivateLayout>
+                <MessagePage />
+              </PrivateLayout>
             </PrivateRoute>
           }
         />
+
         <Route
           path="/discover"
           element={
             <PrivateRoute>
-              <DiscoverPage />
+              <PrivateLayout>
+                <DiscoverPage />
+              </PrivateLayout>
             </PrivateRoute>
           }
         />
 
         {/* Catch-all */}
-        <Route path="*" element={<NotFoundPage />} />
+        <Route
+          path="*"
+          element={
+            <PublicLayout>
+              <NotFoundPage />
+            </PublicLayout>
+          }
+        />
       </Routes>
     </Router>
+
   );
 };
