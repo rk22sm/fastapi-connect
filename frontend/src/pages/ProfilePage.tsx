@@ -1,146 +1,351 @@
-// pages/Login.tsx
-import { useState } from "react";
-import { AuthService } from "../client/services/AuthService"; // your SDK wrapper
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import api from "../api/api";
+import { supabase } from "../api/supabase";
+/* -------------------- Types -------------------- */
+interface Profile {
+  id?: string;
+  profile_picture?: string;
+  location?: string;
+  created_at?: string;
+  bio?: string;
+  experience?: string;
+  skills?: string;
+  profile_views?: number;
+  headline?: string;
+  goals?: string[];
+  username?: string;
+}
 
-export default function Login() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+interface User {
+  role?: string;
+  email?: string;
+}
+
+/* -------------------- Main Component -------------------- */
+export default function ProfilePage() {
+  const [profile, setProfile] = useState<Profile>({});
+  const [profileUser, setProfileUser] = useState<User>({});
+  const [activeConnections, setActiveConnections] = useState<number>(0);
+  const [remaining, setRemaining] = useState<number>(0);
+  const [limit, setLimit] = useState<number>(0);
+  const [tab, setTab] = useState<"about" | "experience" | "skills">("about");
+  const [modalOpen, setModalOpen] = useState<boolean>(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
 
+  /* -------------------- Fetch Profile -------------------- */
+  useEffect(() => {
+    const fetchProfile = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setError("No token found, please login.");
+        setLoading(false);
+        return;
+      }
 
-  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  setError(null);
+      try {
+        api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
 
-  try {
-    const response = await AuthService.loginApiAuthLoginPost({
-      username: email,
-      password: password,
-    });
+        const res = await api.get("/users/me"); // GET /users/me
+        const data = res.data;
 
-    console.log("Login response:", response);
+        setProfile(data.profile || {});
+        setProfileUser(data.user || {});
+        setActiveConnections(data.active_connections || 0);
+        setRemaining(data.remaining || 0);
+        setLimit(data.limit || 0);
+      } catch (err: any) {
+        console.error(err);
+        setError(err?.response?.data?.detail || "Failed to fetch profile.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    // Example: store token if API returns it
-    if (response.access_token) {
-      localStorage.setItem("token", response.access_token);
-    }
+    fetchProfile();
+  }, []);
 
-    // Navigate to profile page (React Router)
-    navigate("/profile");
-  } catch (err: any) {
-    console.error(err);
-    setError(err?.message || "Login failed. Please try again.");
-  }
-};
+  if (loading) return <div className="text-center py-10">Loading...</div>;
+  if (error) return <div className="text-center py-10 text-red-500">{error}</div>;
 
   return (
-    <div className="items-center container mx-auto w-full flex flex-col">
-      {/* Logo and header */}
-      <div className="mt-20 inline-flex items-center">
-        <div className="w-10 h-10 rounded-lg bg-green-400 flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="lucide lucide-users w-6 h-6 text-primary-foreground"
-          >
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-        </div>
-        <span className="text-2xl font-semibold text-center font-bold text-black-800 ml-3">
-          ConnectPro
-        </span>
-      </div>
-
-      {/* Form card */}
-      <div className="max-w-md w-full mt-5 p-6 bg-white shadow-lg rounded-lg">
-        <div className="text-2xl font-semibold text-left text-black-800">
-          Welcome back
-        </div>
-        <div className="text-sm text-left font-semibold mb-6 text-gray-500">
-          Sign in to your account to continue.
-        </div>
-
-        {/* GOOGLE LOGIN BUTTON */}
-        <a
-          href="http://localhost:8000/api/auth/google/login"
-          className="group mb-3 inline-flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-1 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:text-emerald-700"
-        >
-          <span className="inline-flex items-center justify-center text-2xl">G</span>
-          <span>Continue with Google</span>
-        </a>
-
-        <div className="relative my-3">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-gray-300"></span>
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-white px-4 text-gray-500">Or continue with</span>
-          </div>
-        </div>
-
-        {/* LOGIN FORM */}
-        <form onSubmit={handleLogin}>
-          <div className="space-y-2 mb-6">
-            <label className="text-sm font-semibold text-slate-700">Email</label>
-            <input
-              type="email"
-              placeholder="xxx@xxxxx.com"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-base placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
+    <div className="container mx-auto py-6">
+      {/* Profile Card */}
+      <div className="bg-white shadow-lg rounded-lg p-6 mb-6 flex flex-col md:flex-row gap-6">
+        {/* Profile Picture */}
+        <div className="w-32 h-32 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
+          {profile.profile_picture ? (
+            <img
+              src={profile.profile_picture}
+              alt="Profile"
+              className="h-full w-full object-cover"
             />
+          ) : (
+            <span className="text-3xl font-bold text-gray-500">
+              {profile.username?.[0]?.toUpperCase() || "U"}
+            </span>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 space-y-3">
+          <div className="flex justify-between items-start">
+            <h1 className="text-3xl font-bold">{profile.username || "Username"}</h1>
+            <span className="px-2 py-1 rounded-full bg-green-500 text-white text-sm font-semibold">
+              {profileUser.role?.toUpperCase() || "User"}
+            </span>
           </div>
 
-          <div className="space-y-2 mb-6">
-            <label className="text-sm font-semibold text-slate-700">Password</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-base placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-            <div className="flex items-center justify-between">
-              <a className="text-sm font-semibold text-emerald-600 hover:text-emerald-700" href="/reset-password">
-                Forgot password?
-              </a>
+          <div className="flex flex-wrap gap-4 text-gray-500 text-sm">
+            <div>📍 {profile.location || "Not set"}</div>
+            <div>✉️ {profileUser.email || "No email"}</div>
+            <div>
+              📅 Joined:{" "}
+              {profile.created_at
+                ? new Date(profile.created_at).toLocaleDateString()
+                : "-"}
             </div>
           </div>
 
-          {error && <p className="text-red-600 mb-4">{error}</p>}
-
-          <button
-            type="submit"
-            className="w-full bg-green-600 text-white py-2 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"
-          >
-            Sign in
-          </button>
-        </form>
-
-        <div className="text-center mt-4">
-          <p className="text-sm text-gray-600">
-            Don't have an account?
-            <a href="/register" className="text-green-600 hover:underline ml-1">
-              Sign up
-            </a>
-          </p>
+          {/* Actions */}
+          <div className="flex gap-3 mt-3">
+            <button
+              className="bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600"
+              onClick={() => setModalOpen(true)}
+            >
+              Edit Profile
+            </button>
+            <button className="border px-4 py-2 rounded-md hover:border-gray-400">
+              Share Profile
+            </button>
+          </div>
         </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid md:grid-cols-3 gap-6 mb-6">
+        <StatCard title="Active Connections" value={activeConnections} icon="👥" />
+        <StatCard title="Remaining Today" value={`${remaining}/${limit}`} icon="💬" />
+        <StatCard title="Profile Views" value={profile.profile_views || 0} icon="👁️" />
+      </div>
+
+      {/* Tabs */}
+      <div className="space-y-4">
+        <div className="flex gap-2 bg-gray-200 rounded-md p-1">
+          <TabButton label="About" tab={tab} setTab={setTab} id="about" />
+          <TabButton label="Experience" tab={tab} setTab={setTab} id="experience" />
+          <TabButton label="Skills" tab={tab} setTab={setTab} id="skills" />
+        </div>
+
+        {tab === "about" && <Panel title="About" content={profile.bio || "No bio yet"} />}
+        {tab === "experience" && (
+          <Panel title="Experience" content={profile.experience || "No experience yet"} />
+        )}
+        {tab === "skills" && (
+          <Panel title="Skills" content={profile.skills || "No experience yet"} />
+        )}
+      </div>
+
+      {/* Edit Profile Modal */}
+      {modalOpen && (
+        <EditProfileModal
+          profile={profile}
+          onClose={() => setModalOpen(false)}
+          onSave={(updatedProfile) => setProfile(updatedProfile)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* -------------------- Components -------------------- */
+function StatCard({ title, value, icon }: { title: string; value: string | number; icon: string }) {
+  return (
+    <div className="bg-white shadow rounded-lg p-5 flex justify-between items-center">
+      <div>
+        <p className="text-sm text-gray-500">{title}</p>
+        <p className="text-2xl font-bold">{value}</p>
+      </div>
+      <div className="text-3xl">{icon}</div>
+    </div>
+  );
+}
+
+function TabButton({
+  label,
+  tab,
+  setTab,
+  id,
+}: {
+  label: string;
+  tab: string;
+  setTab: (tab: "about" | "experience" | "skills") => void;
+  id: "about" | "experience" | "skills";
+}) {
+  const active = tab === id;
+  return (
+    <button
+      onClick={() => setTab(id)}
+      className={`px-3 py-1 rounded text-sm font-medium transition-all ${active ? "bg-white shadow text-gray-700" : "text-gray-500"
+        }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function Panel({ title, content }: { title: string; content: string }) {
+  return (
+    <div className="bg-white shadow rounded-lg p-5">
+      <h2 className="text-xl font-semibold mb-2">{title}</h2>
+      <p className="text-gray-600">{content}</p>
+    </div>
+  );
+}
+
+/* -------------------- Edit Profile Modal -------------------- */
+function EditProfileModal({
+  profile,
+  onClose,
+  onSave,
+}: {
+  profile: Profile;
+  onClose: () => void;
+  onSave: (updatedProfile: Profile) => void;
+}) {
+  const [username, setUsername] = useState(profile.username || "");
+  const [bio, setBio] = useState(profile.bio || "");
+  const [headline, setHeadline] = useState(profile.headline || "");
+  const [location, setLocation] = useState(profile.location || "");
+  const [skills, setSkills] = useState(profile.skills || "");
+  const [goals, setGoals] = useState(profile.goals || "");
+  const [experience, setExperience] = useState(profile.experience || "");
+
+  const [profilePicFile, setProfilePicFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState(profile.profile_picture || "");
+  const [saving, setSaving] = useState(false);
+
+  // Preview image before upload
+  useEffect(() => {
+    if (!profilePicFile) return;
+    const url = URL.createObjectURL(profilePicFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [profilePicFile]);
+
+  const handleSave = async () => {
+    setSaving(true);
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      alert("Please login again");
+      setSaving(false);
+      return;
+    }
+
+    try {
+      // Start with existing profile picture
+      let profile_picture_url = profile.profile_picture;
+
+      // Upload changed image if a new file is selected
+      if (profilePicFile && profile.id) {
+        const ext = profilePicFile.name.split(".").pop();
+        const fileName = `${profile.id}.${ext}`;
+
+        // Upload to Supabase public bucket
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from("profile_picture")
+          .upload(fileName, profilePicFile, {
+            cacheControl: '3600',
+            upsert: true,
+            contentType: profilePicFile.type,  
+          });
+
+         
+
+        if (uploadError) {
+          console.error("Upload failed:", uploadError);
+          alert("Failed to upload profile picture");
+          setSaving(false);
+          return;
+        }
+
+
+        // Get public URL of uploaded file
+        const { data: publicUrlData } = supabase.storage
+          .from("profile_picture")
+          .getPublicUrl(fileName);
+
+        // Validate URL
+        if (!publicUrlData?.publicUrl) {
+          console.error("Failed to get public URL");
+          profile_picture_url = profile.profile_picture || "";
+        } else {
+          profile_picture_url = publicUrlData.publicUrl;
+        }
+      }
+
+      console.log("Final profile_picture_url:", profile_picture_url);
+
+
+
+      // Set Authorization header for backend API
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+
+      // Send updated profile to backend
+      const res = await api.post("/users/me", {
+        username,
+        bio,
+        headline,
+        location,
+        skills: skills,
+        goals: goals,
+        experience: experience.split(",").map((s) => s.trim()),
+        profile_picture: profile_picture_url,
+      });
+
+      // Notify parent component
+      onSave(res.data);
+      onClose();
+    } catch (err) {
+      console.error("Error saving profile:", err);
+      alert("Failed to update profile");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white p-6 rounded-lg max-w-lg w-full relative">
+        <button onClick={onClose} className="absolute right-3 top-3">✕</button>
+        <h2 className="text-xl font-bold mb-4">Edit Profile</h2>
+
+        {/* Profile Picture */}
+        <div className="mb-3">
+          <label className="block text-gray-600">Profile Picture</label>
+          {previewUrl && (
+            <img src={previewUrl} className="w-24 h-24 rounded-full object-cover mb-2" />
+          )}
+          <input type="file" accept="image/*" onChange={(e) => setProfilePicFile(e.target.files?.[0] || null)} />
+        </div>
+
+        {/* All Fields */}
+        <div className="space-y-3">
+          <input className="w-full border rounded px-3 py-2" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
+          <input className="w-full border rounded px-3 py-2" placeholder="Bio" value={bio} onChange={(e) => setBio(e.target.value)} />
+          <input className="w-full border rounded px-3 py-2" placeholder="Headline" value={headline} onChange={(e) => setHeadline(e.target.value)} />
+          <input className="w-full border rounded px-3 py-2" placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+
+          <input className="w-full border rounded px-3 py-2" placeholder="Skills (comma separated)" value={skills} onChange={(e) => setSkills(e.target.value)} />
+          <input className="w-full border rounded px-3 py-2" placeholder="Goals (comma separated)" value={goals} onChange={(e) => setGoals(e.target.value)} />
+          <input className="w-full border rounded px-3 py-2" placeholder="Experience (comma separated)" value={experience} onChange={(e) => setExperience(e.target.value)} />
+        </div>
+
+        <button className="mt-4 w-full bg-green-500 text-white py-2 rounded" onClick={handleSave}>
+          {saving ? "Saving..." : "Save Changes"}
+        </button>
       </div>
     </div>
   );

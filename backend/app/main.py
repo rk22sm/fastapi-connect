@@ -7,8 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 from starlette.exceptions import HTTPException as StarletteHttpException
 from sqlalchemy.exc import InvalidRequestError
-from app.admin import setup_admin
-from app.db import Base, engine
 from app.routers.version_one import router as v1_router
 from starlette.middleware.sessions import SessionMiddleware
 load_dotenv()
@@ -20,18 +18,14 @@ from app.responses.success_response import success_response
 from app.models import *  # IMPORTANT: load all models
 
 # create database tables
-
-Base.metadata.create_all(bind=engine)
 #Purpose: This creates all the database tables defined in your SQLAlchemy 
 # Base object (which is imported from api.v1.utils.database).
-
 app: FastAPI = FastAPI(
     debug=os.environ.get("DEBUG") != "False",
     docs_url="/docs",
     title="Fastapi ConnectPro",
 )
 
-setup_admin(app)
 
 app.add_middleware(
     SessionMiddleware,

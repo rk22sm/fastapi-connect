@@ -1,41 +1,56 @@
-from sqlalchemy import Column, String, Boolean, DateTime, Enum
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.sql import func
-import uuid
+from pydantic import BaseModel, EmailStr, Field
+from uuid import UUID
+from datetime import datetime
+from typing import Optional
 import enum
-from app.models.abstract_base import AbstractBaseModel
 
-
-
+# Define Enum for User Roles (same as SQLAlchemy)
 class UserRole(str, enum.Enum):
     CLIENT = "client"
     DEVELOPER = "developer"
 
-# Membership plan enum
+# Define Enum for Membership Plans (same as SQLAlchemy)
 class MembershipPlan(str, enum.Enum):
     FREE = "free"
     PLUS = "plus"
     PRO = "pro"
 
-class User(AbstractBaseModel):
-    __tablename__ = "users"
+# Pydantic model for creating/updating a user (Request Model)
+class UserCreate(BaseModel):
+    username: str
+    email: EmailStr
+    password: str 
+    role: UserRole = UserRole.DEVELOPER
+    membership_plan: MembershipPlan = MembershipPlan.FREE
+    is_active: bool = True
+    class Config:
+        from_attributes = True  # This allows Pydantic to work seamlessly with SQLAlchemy models
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    email = Column(String, unique=True, index=True, nullable=False)
-    hashed_password = Column(String, nullable=True)
-    role = Column(Enum(UserRole), nullable=False, default=UserRole.DEVELOPER)
-    membership_plan = Column(Enum(MembershipPlan), nullable=False, default=MembershipPlan.FREE)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# Pydantic model for the response (to serialize User object)
+class UserResponse(BaseModel):
+    email: EmailStr
+    role: UserRole
+    membership_plan: MembershipPlan
 
-    def daily_connection_limit(self) -> int | None:
-        """Return the daily connection limit based on membership plan."""
-        limits = {
-            MembershipPlan.FREE: 2,
-            MembershipPlan.PLUS: 5,
-            MembershipPlan.PRO: None,  # None means unlimited
-        }
-        return limits[self.membership_plan]
+    class Config:
+        from_attributes = True  # This allows Pydantic to work seamlessly with SQLAlchemy models
 
-    def __repr__(self):
-        return f"<User email={self.email} role={self.role} plan={self.membership_plan}>"
+# Optional: A model for updating user information
+class UserUpdate(BaseModel):
+    email: Optional[EmailStr]
+    hashed_password: Optional[str]
+    role: Optional[UserRole]
+    membership_plan: Optional[MembershipPlan]
+    is_active: Optional[bool]
+
+    class Config:
+        from_attributes = True
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

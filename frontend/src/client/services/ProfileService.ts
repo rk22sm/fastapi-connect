@@ -18,7 +18,7 @@ export class ProfileService {
     public static readProfileApiProfileMeGet(): CancelablePromise<ProfileResponse> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/profile/me',
+            url: '/user/me',
         });
     }
     /**

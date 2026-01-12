@@ -1,110 +1,128 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
-type User = {
-  id: string;
-  fullName: string;
-  avatar?: string;
-};
-
-type Notification = {
-  id: string;
-  message: string;
-  created_at: string;
-};
-
+interface User { username: string; role: string; }
+interface Notification { id: number; actor: string; verb: string; target?: string; }
+interface Profile {
+  username?:string;
+}
 export default function Header() {
-  const [user, setUser] = useState<User | null>(null);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [open, setOpen] = useState(false); // dropdown toggle
-  const [loading, setLoading] = useState(true);
+    const navigate = useNavigate();
+    const [user, setUSer] = useState<User>({ username: "JohnDoe", role: "Member" });
+    const [profile, setProfile] = useState<Profile>({});
+    const [notifList, setNotifList] = useState<Notification[]>([]);
+    const [notifCount, setNotifCount] = useState(0);
+    const [openNotif, setOpenNotif] = useState(false);
 
-  // Load user + notifications on page load
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          setUser(JSON.parse(storedUser));
-        }
+    const handleLogout = () => {
+        localStorage.removeItem("token"); // clear token
+        navigate("/login");                // go to login page
+    };
+    useEffect(() => {
+        //user-info
+        const fetchProfile = async () => {
+            const token = localStorage.getItem("token");
+            if (!token) {
+                console.log("No token, redirecting to login");
+                // optionally redirect to login page
+                return;
+            }
 
-        // Load notifications from your FastAPI/Django API
-        const res = await fetch("/api/notifications", {
-          credentials: "include",
-        });
-        const data = await res.json();
-        setNotifications(data);
-      } catch (err) {
-        console.error("Error loading header data:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
+            try {
+                const res = await fetch("http://localhost:8000/users/me", {
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`, // <-- this is essential
+                    },
+                });
 
-    loadData();
-  }, []);
+                if (!res.ok) {
+                    if (res.status === 401) {
+                        console.log("Unauthorized, token might be invalid");
+                    }
+                    throw new Error("Failed to fetch profile");
+                }
+                const data = await res.json();
+                setUSer(data.user || {})
+                setProfile(data.profile || {});
+            } catch (err) {
+                console.error(err);
+            }
+        };
+        fetchProfile();
 
-  if (loading) return <div className="p-4">Loading...</div>;
+        //websocket
+        const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+        const socket = new WebSocket(`${wsScheme}://${window.location.host}/ws/notifications/`);
 
-  return (
-    <header className="w-full bg-white shadow-md p-4 flex justify-between items-center">
-      <Link to="/" className="text-2xl font-bold">
-        FastAPI Connect
-      </Link>
+        socket.onmessage = (e) => {
+            const data = JSON.parse(e.data) as Notification;
+            setNotifList((prev) => [data, ...prev]);
+            setNotifCount((prev) => prev + 1);
+        };
+        return () => socket.close();
+    }, []);
 
-      <div className="flex items-center gap-6">
-        {/* Notification Bell */}
-        <div className="relative">
-          <button
-            className="relative"
-            onClick={() => setOpen((prev) => !prev)}
-          >
-            🔔
-            {notifications.length > 0 && (
-              <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs px-2 rounded-full">
-                {notifications.length}
-              </span>
-            )}
-          </button>
-
-          {/* Notification Dropdown */}
-          {open && (
-            <div className="absolute right-0 mt-2 w-72 bg-white border rounded shadow-lg p-2 z-50">
-              {notifications.length === 0 ? (
-                <div className="p-2 text-gray-500">No notifications</div>
-              ) : (
-                notifications.map((n, i) => (
-                  <div
-                    key={n.id || i}
-                    className="p-2 border-b last:border-none hover:bg-gray-100"
-                  >
-                    <div className="font-medium">{n.message}</div>
-                    <div className="text-xs text-gray-500">
-                      {new Date(n.created_at).toLocaleString()}
+    return (
+        <header className="border border-green-500/30 sticky top-0 bg-background/95 backdrop-blur z-50">
+            <div className="container mx-auto h-16 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-[#1dc9c9] flex items-center justify-center">
+                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
                     </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
+                    <span className="text-xl font-bold text-left">ConnectPro</span>
+                </div>
 
-        {/* User Menu */}
-        {!user ? (
-          <Link to="/login" className="text-blue-600 font-semibold">
-            Login
-          </Link>
-        ) : (
-          <div className="flex items-center gap-3">
-            <img
-              src={user.avatar || "/default-avatar.png"}
-              alt="avatar"
-              className="w-10 h-10 rounded-full border"
-            />
-            <span className="font-semibold">{user.fullName}</span>
-          </div>
-        )}
-      </div>
-    </header>
-  );
+                <div className="hidden md:flex items-center gap-6">
+                    <Link to="/discover" className="inline-flex items-center gap-1 hover:text-primary">Discover</Link>
+                    <Link to="/message" className="inline-flex items-center gap-1 hover:text-primary">Messages</Link>
+                    <Link to="/users" className="inline-flex items-center gap-1 hover:text-primary">Profile</Link>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <div className="flex flex-col">
+                        <p className="font-semibold">{profile.username}</p>
+                        <p className="text-xs text-gray-500">{user.role}</p>
+                    </div>
+
+                    {/* Notifications */}
+                    <div className="relative">
+                        <button className="relative px-3 py-2 rounded bg-gray-200 hover:bg-gray-300" onClick={() => setOpenNotif(!openNotif)}>
+                            🔔
+                            {notifCount > 0 && (
+                                <span className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full text-xs px-1">
+                                    {notifCount}
+                                </span>
+                            )}
+                        </button>
+
+                        {openNotif && (
+                            <div className="absolute right-0 mt-2 w-80 bg-white border border-gray-200 shadow-lg rounded-lg max-h-96 overflow-y-auto z-50">
+                                <ul className="divide-y divide-gray-200 p-2">
+                                    {notifList.length ? notifList.map((n) => (
+                                        <li key={n.id} className="px-4 py-2 hover:bg-gray-100">
+                                            <strong>{n.actor}</strong> {n.verb}
+                                            <br />
+                                            <small>{n.target}</small>
+                                        </li>
+                                    )) : (
+                                        <li className="px-4 py-2 text-gray-400">No unread notifications</li>
+                                    )}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+
+                    <button onClick={handleLogout}>
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+    );
 }

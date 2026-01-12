@@ -1,7 +1,7 @@
 // pages/Login.tsx
-import { useState } from "react";
-import { AuthService } from "../client/services/AuthService"; // your SDK wrapper
 import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import api from "../api/api";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -11,29 +11,43 @@ export default function Login() {
 
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  setError(null);
+    e.preventDefault();
+    setError(null);
+    try {
+      const formData = new URLSearchParams();
+      formData.append("email", email); // email goes in username field
+      formData.append("password", password);
 
-  try {
-    const response = await AuthService.loginApiAuthLoginPost({
-      username: email,
-      password: password,
-    });
+      const res = await fetch("http://localhost:8000/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email,
+          password: password
+        })
+      });
+      const data = await res.json();
+      console.log("Login response:", data);
 
-    console.log("Login response:", response);
+      if (data.access_token) localStorage.setItem("token", data.access_token);
 
-    // Example: store token if API returns it
-    if (response.access_token) {
-      localStorage.setItem("token", response.access_token);
+      navigate("/users");
+    } catch (err: any) {
+      setError(err.message || "Login failed");
     }
+  };
 
-    // Navigate to profile page (React Router)
-    navigate("/profile");
-  } catch (err: any) {
-    console.error(err);
-    setError(err?.message || "Login failed. Please try again.");
-  }
-};
+
+  const [url, setUrl] = useState("");
+
+  useEffect(() => {
+    api.get("/auth/google/login").then((res) => {
+      setUrl(res.data.auth_url);
+    });
+  }, []);
+
+
+
 
   return (
     <div className="items-center  container mx-auto w-full flex flex-col">
@@ -74,7 +88,7 @@ export default function Login() {
 
         {/* GOOGLE LOGIN BUTTON */}
         <a
-          href="http://localhost:8000/api/auth/google/login"
+          href={url}
           className="group mb-3 inline-flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-1 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:text-emerald-700"
         >
           <span className="inline-flex items-center justify-center text-2xl">G</span>

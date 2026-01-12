@@ -1,94 +1,44 @@
-// /router/index.tsx
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Routes, Route } from "react-router-dom";
+import PublicLayout from "./publiclayout";
+import PrivateLayout from "./privatelayout";
+import { PrivateRoute } from "../components/PrivateRoute";
 
-import IndexPage from '../pages/IndexPage';
-import LoginPage from '../pages/LoginPage';
-import RegisterPage from '../pages/RegisterPage';
-import ProfilePage from '../pages/ProfilePage';
-import MessagePage from '../pages/MessagePage';
-import DiscoverPage from '../pages/DiscoverPage';
-import NotFoundPage from '../pages/NotFoundPage';
-import PublicLayout  from './publiclayout';
-import PrivateLayout from './privatelayout';
-import { PrivateRoute } from '../components/PrivateRoute';
+import IndexPage from "../pages/IndexPage";
+import LoginPage from "../pages/LoginPage";
+import RegisterPage from "../pages/RegisterPage";
+import ProfilePage from "../pages/ProfilePage";
+import MessagePage from "../pages/MessagePage";
+import DiscoverPage from "../pages/DiscoverPage";
+import NotFoundPage from "../pages/NotFoundPage";
+import GoogleCallback from "../pages/GoolgleCallback";
 
 export const AppRouter = () => {
   return (
-    <Router>
-      <Routes>
-        {/* Public Routes */}
-        <Route
-          path="/"
-          element={
-            <PublicLayout>
-              <IndexPage />
-            </PublicLayout>
-          }
-        />
+    <Routes>
+      {/* PUBLIC ROUTES */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<IndexPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/auth/google/callback" element={<GoogleCallback />} />
+      </Route>
 
-        <Route
-          path="/login"
-          element={
-            <PublicLayout>
-              <LoginPage />
-            </PublicLayout>
-          }
-        />
+      {/* PRIVATE ROUTES */}
+      <Route
+        element={
+          <PrivateRoute>
+            <PrivateLayout />
+          </PrivateRoute>
+        }
+      >
+        <Route path="/users" element={<ProfilePage />} />
+        <Route path="/message" element={<MessagePage />} />
+        <Route path="/discover" element={<DiscoverPage />} />
+       
+      </Route>
 
-        <Route
-          path="/register"
-          element={
-            <PublicLayout>
-              <RegisterPage />
-            </PublicLayout>
-          }
-        />
-
-        {/* Private Routes */}
-        <Route
-          path="/profile"
-          element={
-            
-              <PrivateLayout>
-                <ProfilePage />
-              </PrivateLayout>
-          }
-        />
-
-        <Route
-          path="/message"
-          element={
-            <PrivateRoute>
-              <PrivateLayout>
-                <MessagePage />
-              </PrivateLayout>
-            </PrivateRoute>
-          }
-        />
-
-        <Route
-          path="/discover"
-          element={
-            <PrivateRoute>
-              <PrivateLayout>
-                <DiscoverPage />
-              </PrivateLayout>
-            </PrivateRoute>
-          }
-        />
-
-        {/* Catch-all */}
-        <Route
-          path="*"
-          element={
-            <PublicLayout>
-              <NotFoundPage />
-            </PublicLayout>
-          }
-        />
-      </Routes>
-    </Router>
-
+      {/* 404 */}
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 };

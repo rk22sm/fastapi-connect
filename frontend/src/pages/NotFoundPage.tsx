@@ -28,7 +28,7 @@ export default function Login() {
     }
 
     // Navigate to profile page (React Router)
-    navigate("/profile");
+    navigate("/users");
   } catch (err: any) {
     console.error(err);
     setError(err?.message || "Login failed. Please try again.");

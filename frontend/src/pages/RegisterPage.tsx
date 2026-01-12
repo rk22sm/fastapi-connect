@@ -1,10 +1,7 @@
 // src/pages/RegisterPage.tsx
 import { useState } from "react";
-import { AuthService } from "../client/services/AuthService"; // your SDK wrapper
 import { useNavigate } from "react-router-dom";
-import { MembershipPlan } from "../client";
-
-
+import api from "../api/api"; // axios instance
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -17,59 +14,52 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  setError(null);
+    e.preventDefault();
+    setError(null);
 
-  if (password1 !== password2) {
-    setError("Passwords do not match");
-    return;
-  }
-  if (password1.length > 72) {
-  setError("Password cannot be longer than 72 characters");
-  return;
-}
-
-console.log("name",fullName);
-console.log("email",email);
-console.log("pass",password1);
-console.log("role",MembershipPlan);
-
-  try {
-    // Register
- const registerResponse = await AuthService.registerApiAuthRegisterPost({
-  username: fullName,
-  email,
-  password: password1.slice(0, 72),
-  role,                   // now matches UserCreate
-  membership_plan: "free" // optional if your backend expects it
-});
-
-    console.log("Registration:", registerResponse);
-
-    // Login
-    const loginResponse = await AuthService.loginApiAuthLoginPost({
-      username: email,
-      password: password1,
-    });
-
-    console.log("Login:", loginResponse);
-
-    // Save token
-    if (loginResponse.access_token) {
-      localStorage.setItem("token", loginResponse.access_token);
+    if (password1 !== password2) {
+      setError("Passwords do not match");
+      return;
+    }
+    if (password1.length > 72) {
+      setError("Password cannot be longer than 72 characters");
+      return;
+    }
+    if (password1.length < 6) {
+      setError("Password must be at least 6 characters");
+      return;
     }
 
-    navigate("/profile");
-  } catch (err: any) {
-    console.error(err);
-    if (err?.status === 404) {
-      setError("Backend endpoint not found. Check route and base URL.");
-    } else {
+    try {
+      const registerResponse = await api.post("/auth/register", {
+        username: fullName,
+        email,
+        password: password1.slice(0, 72),
+        role,
+        membership_plan: "free", 
+      });
+
+      const token = registerResponse.data.access_token;
+      localStorage.setItem("token", token);
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+
+      await api.post("/users/me", {
+        username: fullName,
+        headline: "",
+        bio: "",
+        skills: [],
+        goals: [],
+        profile_picture: "",
+        experience: [],
+        location: "",
+      });
+
+      navigate("/users");
+    } catch (err: any) {
+      console.error(err);
       setError(err?.response?.data?.detail || "Something went wrong");
     }
-  }
-};
-
+  };
 
   return (
     <div className="container mx-auto flex flex-col items-center w-full">
